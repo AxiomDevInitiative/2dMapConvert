@@ -7,7 +7,7 @@ let imageUrl = null;
 let cleanedImage = null;
 
 function elements() {
-  return Object.fromEntries(['imageInput','chooseImageButton','uploadStatus','dropZone','editor','originalCanvas','processedCanvas','cleanupCanvas','thresholdSlider','thresholdValue','cleanupSlider','cleanupValue','invertToggle','grayscaleToggle','resetButton','imageMeta','imageStats','analyzeButton','analysisCard','analysisCanvas','analysisStats','cleanupStats','vectorizeButton','segmentLengthSlider','segmentLengthValue','mergeToleranceSlider','mergeToleranceValue','supportSlider','supportValue','vectorCanvas','vectorStats','junctionStats'].map(id => [id, document.getElementById(id)]));
+  return Object.fromEntries(['imageInput','chooseImageButton','uploadStatus','dropZone','editor','originalCanvas','processedCanvas','cleanupCanvas','thresholdSlider','thresholdValue','cleanupSlider','cleanupValue','invertToggle','grayscaleToggle','resetButton','imageMeta','imageStats','analyzeButton','analysisCard','analysisCanvas','analysisStats','cleanupStats','vectorizeButton','segmentLengthSlider','segmentLengthValue','mergeToleranceSlider','mergeToleranceValue','supportSlider','supportValue','vectorCanvas','vectorStats','networkCanvas','networkStats','junctionStats'].map(id => [id, document.getElementById(id)]));
 }
 
 export function initImageProcessing() {
@@ -70,7 +70,7 @@ async function processFile(file) {
     appState.image.width = size.width;
     appState.image.height = size.height;
     originalPixels = el.originalCanvas.getContext('2d', { willReadFrequently: true }).getImageData(0,0,size.width,size.height);
-    for (const canvas of [el.processedCanvas,el.cleanupCanvas,el.analysisCanvas,el.vectorCanvas]) {
+    for (const canvas of [el.processedCanvas,el.cleanupCanvas,el.analysisCanvas,el.vectorCanvas,el.networkCanvas]) {
       canvas.width=size.width; canvas.height=size.height;
     }
     el.editor.classList.remove('hidden');
@@ -267,6 +267,33 @@ function detectSegments() {
   function paintH(r){const y=Math.round(r.pos),col=confidenceColor(r);for(let x=Math.max(0,r.a);x<=Math.min(width-1,r.b);x++){const p=(y*width+x)*4;out.data[p]=col[0];out.data[p+1]=col[1];out.data[p+2]=col[2];}}
   function paintV(r){const x=Math.round(r.pos),col=confidenceColor(r);for(let y=Math.max(0,r.a);y<=Math.min(height-1,r.b);y++){const p=(y*width+x)*4;out.data[p]=col[0];out.data[p+1]=col[1];out.data[p+2]=col[2];}}
   hm.forEach(paintH);vm.forEach(paintV);ctx.putImageData(out,0,0);
+  // Build a second, less cluttered preview by merging nearby collinear segments.
+  function consolidate(lines,axis){
+    const sorted=[...lines].sort((a,b)=>a.pos-b.pos||a.a-b.a),result=[];
+    const gapLimit=Math.max(3,Math.round(tolerance*2));
+    for(const line of sorted){
+      let match=null;
+      for(let i=result.length-1;i>=0;i--){
+        const prev=result[i];if(line.pos-prev.pos>tolerance)break;
+        if(line.a<=prev.b+gapLimit && line.b>=prev.a-gapLimit){match=prev;break;}
+      }
+      if(match){const weight=match.count;match.pos=(match.pos*weight+line.pos*(line.count||1))/(weight+(line.count||1));match.a=Math.min(match.a,line.a);match.b=Math.max(match.b,line.b);match.count+=line.count||1;}
+      else result.push({...line,count:line.count||1,axis});
+    }
+    return result;
+  }
+  const networkH=consolidate(hm,'h'),networkV=consolidate(vm,'v');
+  const nctx=el.networkCanvas.getContext('2d'),network=nctx.createImageData(width,height);
+  for(let i=0;i<width*height;i++){const p=i*4;network.data[p]=network.data[p+1]=network.data[p+2]=data[p]===0?245:255;network.data[p+3]=255;}
+  function drawNetworkLine(line,axis,color){
+    const pos=Math.round(line.pos),[r,g,b]=color;
+    if(axis==='h'){for(let x=Math.max(0,line.a);x<=Math.min(width-1,line.b);x++){const p=(pos*width+x)*4;network.data[p]=r;network.data[p+1]=g;network.data[p+2]=b;}}
+    else {for(let y=Math.max(0,line.a);y<=Math.min(height-1,line.b);y++){const p=(y*width+pos)*4;network.data[p]=r;network.data[p+1]=g;network.data[p+2]=b;}}
+  }
+  networkH.forEach(line=>drawNetworkLine(line,'h',[220,65,65]));networkV.forEach(line=>drawNetworkLine(line,'v',[55,110,225]));
+  nctx.putImageData(network,0,0);
+  el.networkStats.textContent='Consolidated: '+networkH.length+' horizontal / '+networkV.length+' vertical lines. Small collinear gaps up to '+gapLimit+' px are bridged for preview only; original mask remains unchanged.';
+
   const confidence={high:0,medium:0,low:0};for(const r of [...hm,...vm]){if(r.count>=4)confidence.high++;else if(r.count>=2)confidence.medium++;else confidence.low++;}
   // Mark candidate endpoints and intersections for topology inspection.
   let junctions=0;
