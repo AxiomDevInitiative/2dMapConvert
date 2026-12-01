@@ -7,9 +7,11 @@
 ## Phase 1 — Floorplan input and reconstruction
 - [x] Upload image
 - [x] Image preprocessing controls
+- [x] Connected-area test visualization (experimental)
 - [ ] Wall/floor classification
 - [ ] 2D reconstruction preview
 - [ ] Manual correction tools
+- [ ] Noise cleanup
 
 ## Phase 2 — 3D blockout
 - [ ] Wall extrusion
