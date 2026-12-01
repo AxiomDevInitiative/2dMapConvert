@@ -108,7 +108,7 @@ function renderCleanup() {
   const total=width*height;
   const minSize=Number.isFinite(appState.image.cleanupMin)?appState.image.cleanupMin:3;
   const visited=new Uint8Array(total);
-  const queue=new Int32Array(Math.min(total, Math.max(64,minSize+2)));
+  const queue=new Int32Array(Math.min(total, Math.max(64,minSize+8)));
   const out=el.cleanupCanvas.getContext('2d').createImageData(width,height);
   // Copy source mask first. Only tiny components are visited and removed.
   for(let i=0;i<total;i++){
