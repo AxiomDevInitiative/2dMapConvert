@@ -1,6 +1,6 @@
 export function loadImageFromFile(file) {
   return new Promise((resolve, reject) => {
-    if (!file || !file.type?.startsWith('image/')) {
+    const allowedExtension = /\\.(png|jpe?g|webp)$/i.test(file?.name || '');\n    if (!file || (!file.type?.startsWith('image/') && !allowedExtension)) {
       reject(new Error('Please choose a valid image file.'));
       return;
     }
