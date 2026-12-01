@@ -1,4 +1,5 @@
+import { initImageProcessing } from '../image-processing.js';
 export function initApp() {
-  // App bootstrapping entry point.
-  console.info('2dMapConvert scaffold loaded.');
+  initImageProcessing();
+  console.info('2dMapConvert Phase 1 image lab loaded.');
 }
