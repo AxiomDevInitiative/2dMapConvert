@@ -33,6 +33,8 @@
 - [x] Black connected-component speckle filtering with adjustable minimum size
 - [x] Cleaned black mask preview
 - [x] Region analysis now uses cleaned mask
+- [x] Mobile-optimized bounded cleanup flood-fill
+- [x] Rough sampled black-line thickness estimate
 - [ ] Detect wall centerlines / thickness
 - [ ] Vectorize wall segments
 - [ ] Editable 2D reconstruction
