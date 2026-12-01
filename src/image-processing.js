@@ -257,17 +257,23 @@ function detectSegments() {
   function paintH(r){const y=Math.round(r.pos);for(let x=Math.max(0,r.a);x<=Math.min(width-1,r.b);x++){const p=(y*width+x)*4;out.data[p]=255;out.data[p+1]=65;out.data[p+2]=65;}}
   function paintV(r){const x=Math.round(r.pos);for(let y=Math.max(0,r.a);y<=Math.min(height-1,r.b);y++){const p=(y*width+x)*4;out.data[p]=65;out.data[p+1]=135;out.data[p+2]=255;}}
   hm.forEach(paintH);vm.forEach(paintV);ctx.putImageData(out,0,0);
-  // Mark approximate junctions where merged horizontal and vertical candidates cross.
+  // Mark candidate endpoints and intersections for topology inspection.
   let junctions=0;
-  ctx.save();ctx.fillStyle='#ffe45e';
   const radius=Math.max(2,Math.round(Math.min(width,height)/220));
+  ctx.save();
+  ctx.fillStyle='#ffe45e';
   for(const h of hm)for(const v of vm){
     if(v.pos>=h.a&&v.pos<=h.b&&h.pos>=v.a&&h.pos<=v.b){
       ctx.beginPath();ctx.arc(v.pos,h.pos,radius,0,Math.PI*2);ctx.fill();junctions++;
     }
   }
+  // Cyan circles show endpoints of the merged line candidates.
+  ctx.fillStyle='#48e6ef';
+  let endpoints=0;
+  for(const h of hm){for(const x of [h.a,h.b]){ctx.beginPath();ctx.arc(x,h.pos,radius+1,0,Math.PI*2);ctx.fill();endpoints++;}}
+  for(const v of vm){for(const y of [v.a,v.b]){ctx.beginPath();ctx.arc(v.pos,y,radius+1,0,Math.PI*2);ctx.fill();endpoints++;}}
   ctx.restore();
   el.vectorStats.textContent='Raw runs: '+hRuns.length.toLocaleString()+' H / '+vRuns.length.toLocaleString()+' V · merged candidates: '+hm.length.toLocaleString()+' H / '+vm.length.toLocaleString()+' V · merge tolerance: '+tolerance+' px. Nearby parallel scanlines with overlapping spans are grouped; these are still candidates, not final walls.';
-  el.junctionStats.textContent='Junction candidates: '+junctions.toLocaleString()+' · yellow dots mark crossings between merged horizontal/vertical lines. Endpoints: '+(hm.length*2+vm.length*2).toLocaleString()+' theoretical candidate endpoints. Patterned/decorative regions may create false junctions.';
+  el.junctionStats.textContent='Topology markers: '+junctions.toLocaleString()+' junction candidates (yellow) · '+endpoints.toLocaleString()+' candidate endpoints (cyan). Crossings/endpoints are geometric guesses; texture patterns may generate false points.';
 
 }
