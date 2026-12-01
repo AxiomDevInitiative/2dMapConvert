@@ -7,7 +7,7 @@ let imageUrl = null;
 let cleanedImage = null;
 
 function elements() {
-  return Object.fromEntries(['imageInput','dropZone','editor','originalCanvas','processedCanvas','cleanupCanvas','thresholdSlider','thresholdValue','cleanupSlider','cleanupValue','invertToggle','grayscaleToggle','resetButton','imageMeta','imageStats','analyzeButton','analysisCard','analysisCanvas','analysisStats','cleanupStats','vectorizeButton','segmentLengthSlider','segmentLengthValue','vectorCanvas','vectorStats'].map(id => [id, document.getElementById(id)]));
+  return Object.fromEntries(['imageInput','dropZone','editor','originalCanvas','processedCanvas','cleanupCanvas','thresholdSlider','thresholdValue','cleanupSlider','cleanupValue','invertToggle','grayscaleToggle','resetButton','imageMeta','imageStats','analyzeButton','analysisCard','analysisCanvas','analysisStats','cleanupStats','vectorizeButton','segmentLengthSlider','segmentLengthValue','mergeToleranceSlider','mergeToleranceValue','vectorCanvas','vectorStats'].map(id => [id, document.getElementById(id)]));
 }
 
 export function initImageProcessing() {
@@ -36,7 +36,7 @@ export function initImageProcessing() {
   });
   el.resetButton.addEventListener('click', resetControls);
   el.analyzeButton.addEventListener('click', analyzeRegions);
-  el.vectorizeButton.addEventListener('click', detectSegments);
+  el.vectorizeButton.addEventListener('click', detectSegments);\n  el.mergeToleranceSlider.addEventListener('input', () => { appState.image.mergeTolerance=Number(el.mergeToleranceSlider.value); el.mergeToleranceValue.textContent=el.mergeToleranceSlider.value+' px'; if(cleanedImage)detectSegments(); });
   el.segmentLengthSlider.addEventListener('input', () => { appState.image.minSegment = Number(el.segmentLengthSlider.value); el.segmentLengthValue.textContent=el.segmentLengthSlider.value+' px'; if(cleanedImage)detectSegments(); });
   ['dragenter','dragover'].forEach(eventName => el.dropZone.addEventListener(eventName, event => {
     event.preventDefault();
@@ -230,38 +230,31 @@ function detectSegments() {
   const mask=cleanedImage||appState.processedImage;
   if(!mask)return;
   const el=elements(),{width,height,data}=mask;
-  const minLen=Number(appState.image.minSegment||24);
-  const ctx=el.vectorCanvas.getContext('2d');
-  const out=ctx.createImageData(width,height);
-  // White background, black original mask as a subtle context layer.
-  for(let i=0;i<width*height;i++){const p=i*4;const v=data[p]===0?35:255;out.data[p]=out.data[p+1]=out.data[p+2]=v;out.data[p+3]=255;}
-  let horizontal=0,vertical=0,segments=0,totalLength=0;
-  // Scan horizontal black runs. These are candidates, not semantic wall vectors.
-  for(let y=0;y<height;y++){
-    let start=-1;
-    for(let x=0;x<=width;x++){
-      const black=x<width&&data[(y*width+x)*4]===0;
-      if(black&&start<0)start=x;
-      if(!black&&start>=0){
-        const len=x-start;
-        if(len>=minLen){horizontal++;segments++;totalLength+=len;for(let xx=start;xx<x;xx++){const p=(y*width+xx)*4;out.data[p]=255;out.data[p+1]=65;out.data[p+2]=65;}}
-        start=-1;
+  const minLen=Number(appState.image.minSegment||24), tolerance=Number(appState.image.mergeTolerance||3);
+  const ctx=el.vectorCanvas.getContext('2d'),out=ctx.createImageData(width,height);
+  for(let i=0;i<width*height;i++){const p=i*4,v=data[p]===0?35:255;out.data[p]=out.data[p+1]=out.data[p+2]=v;out.data[p+3]=255;}
+  const hRuns=[],vRuns=[];
+  for(let y=0;y<height;y++){let start=-1;for(let x=0;x<=width;x++){const black=x<width&&data[(y*width+x)*4]===0;if(black&&start<0)start=x;if(!black&&start>=0){if(x-start>=minLen)hRuns.push({pos:y,a:start,b:x-1});start=-1;}}}
+  for(let x=0;x<width;x++){let start=-1;for(let y=0;y<=height;y++){const black=y<height&&data[(y*width+x)*4]===0;if(black&&start<0)start=y;if(!black&&start>=0){if(y-start>=minLen)vRuns.push({pos:x,a:start,b:y-1});start=-1;}}}
+  function mergeRuns(runs){
+    runs.sort((u,v)=>u.pos-v.pos||u.a-v.a);
+    const merged=[];
+    for(const r of runs){
+      let target=null;
+      for(let i=merged.length-1;i>=0;i--){
+        const m=merged[i];if(r.pos-m.pos>tolerance)break;
+        const overlap=Math.min(m.b,r.b)-Math.max(m.a,r.a)+1;
+        const shorter=Math.min(m.b-m.a+1,r.b-r.a+1);
+        if(overlap>=Math.max(1,shorter*.35)){target=m;break;}
       }
+      if(target){target.pos=(target.pos*target.count+r.pos)/(target.count+1);target.a=Math.min(target.a,r.a);target.b=Math.max(target.b,r.b);target.count++;}
+      else merged.push({...r,count:1});
     }
+    return merged;
   }
-  // Scan vertical runs and paint blue; crossing candidates can overwrite red.
-  for(let x=0;x<width;x++){
-    let start=-1;
-    for(let y=0;y<=height;y++){
-      const black=y<height&&data[(y*width+x)*4]===0;
-      if(black&&start<0)start=y;
-      if(!black&&start>=0){
-        const len=y-start;
-        if(len>=minLen){vertical++;segments++;totalLength+=len;for(let yy=start;yy<y;yy++){const p=(yy*width+x)*4;out.data[p]=65;out.data[p+1]=135;out.data[p+2]=255;}}
-        start=-1;
-      }
-    }
-  }
-  ctx.putImageData(out,0,0);
-  el.vectorStats.textContent='Candidates: '+segments.toLocaleString()+' · horizontal: '+horizontal.toLocaleString()+' · vertical: '+vertical.toLocaleString()+' · combined run length: '+totalLength.toLocaleString()+' px. Overlapping runs and decorative lines may be counted; not yet merged into wall geometry.';
+  const hm=mergeRuns(hRuns),vm=mergeRuns(vRuns);
+  function paintH(r){const y=Math.round(r.pos);for(let x=Math.max(0,r.a);x<=Math.min(width-1,r.b);x++){const p=(y*width+x)*4;out.data[p]=255;out.data[p+1]=65;out.data[p+2]=65;}}
+  function paintV(r){const x=Math.round(r.pos);for(let y=Math.max(0,r.a);y<=Math.min(height-1,r.b);y++){const p=(y*width+x)*4;out.data[p]=65;out.data[p+1]=135;out.data[p+2]=255;}}
+  hm.forEach(paintH);vm.forEach(paintV);ctx.putImageData(out,0,0);
+  el.vectorStats.textContent='Raw runs: '+hRuns.length.toLocaleString()+' H / '+vRuns.length.toLocaleString()+' V · merged candidates: '+hm.length.toLocaleString()+' H / '+vm.length.toLocaleString()+' V · merge tolerance: '+tolerance+' px. Nearby parallel scanlines with overlapping spans are grouped; these are still candidates, not final walls.';
 }
