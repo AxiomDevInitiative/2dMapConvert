@@ -16,6 +16,8 @@ export function initImageProcessing() {
   el.imageInput.addEventListener('change', () => {
     const file = el.imageInput.files?.[0];
     if (file) processFile(file);
+    else el.uploadStatus.textContent = 'No file selected';
+    el.imageInput.value = '';
   });
   el.thresholdSlider.addEventListener('input', () => {
     appState.image.threshold = Number(el.thresholdSlider.value);
@@ -57,6 +59,7 @@ export function initImageProcessing() {
 
 async function processFile(file) {
   const el = elements();
+  el.uploadStatus.textContent = 'Loading: ' + file.name + ' …';
   try {
     const loaded = await loadImageFromFile(file);
     if (imageUrl) URL.revokeObjectURL(imageUrl);
@@ -74,9 +77,12 @@ async function processFile(file) {
     el.analysisCard.classList.add('hidden');
     el.imageMeta.textContent = file.name + ' · ' + size.width.toLocaleString() + ' × ' + size.height.toLocaleString();
     renderProcessed();
+    el.uploadStatus.textContent = 'Loaded: ' + file.name;
     el.editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (error) {
+    el.uploadStatus.textContent = 'ERROR: ' + (error.message || String(error));
     el.imageStats.textContent = error.message || 'Image import failed.';
+    console.error('2dMapConvert import failed:', error);
   }
 }
 
