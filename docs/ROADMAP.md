@@ -40,6 +40,6 @@
 - [x] Filter candidate lines by repeated scanline support
 - [x] Visualize candidate confidence by repeat support
 - [ ] Detect wall centerlines / thickness
-- [ ] Vectorize wall segments
+- [x] Experimental collinear segment consolidation preview (small gaps bridged for visualization only)\n- [ ] Vectorize wall segments
 - [ ] Editable 2D reconstruction
 - [ ] Manual wall/floor correction
