@@ -7,7 +7,7 @@ let imageUrl = null;
 let cleanedImage = null;
 
 function elements() {
-  return Object.fromEntries(['imageInput','dropZone','editor','originalCanvas','processedCanvas','cleanupCanvas','thresholdSlider','thresholdValue','cleanupSlider','cleanupValue','invertToggle','grayscaleToggle','resetButton','imageMeta','imageStats','analyzeButton','analysisCard','analysisCanvas','analysisStats','cleanupStats'].map(id => [id, document.getElementById(id)]));
+  return Object.fromEntries(['imageInput','dropZone','editor','originalCanvas','processedCanvas','cleanupCanvas','thresholdSlider','thresholdValue','cleanupSlider','cleanupValue','invertToggle','grayscaleToggle','resetButton','imageMeta','imageStats','analyzeButton','analysisCard','analysisCanvas','analysisStats','cleanupStats','vectorizeButton','segmentLengthSlider','segmentLengthValue','vectorCanvas','vectorStats'].map(id => [id, document.getElementById(id)]));
 }
 
 export function initImageProcessing() {
@@ -35,7 +35,7 @@ export function initImageProcessing() {
     renderProcessed();
   });
   el.resetButton.addEventListener('click', resetControls);
-  el.analyzeButton.addEventListener('click', analyzeRegions);
+  el.analyzeButton.addEventListener('click', analyzeRegions);\n  el.vectorizeButton.addEventListener('click', detectSegments);\n  el.segmentLengthSlider.addEventListener('input', () => { appState.image.minSegment = Number(el.segmentLengthSlider.value); el.segmentLengthValue.textContent=el.segmentLengthSlider.value+' px'; if(cleanedImage)detectSegments(); });
   ['dragenter','dragover'].forEach(eventName => el.dropZone.addEventListener(eventName, event => {
     event.preventDefault();
     el.dropZone.classList.add('dragging');
@@ -62,7 +62,7 @@ async function processFile(file) {
     appState.image.width = size.width;
     appState.image.height = size.height;
     originalPixels = el.originalCanvas.getContext('2d', { willReadFrequently: true }).getImageData(0,0,size.width,size.height);
-    for (const canvas of [el.processedCanvas,el.cleanupCanvas,el.analysisCanvas]) {
+    for (const canvas of [el.processedCanvas,el.cleanupCanvas,el.analysisCanvas,el.vectorCanvas]) {
       canvas.width=size.width; canvas.height=size.height;
     }
     el.editor.classList.remove('hidden');
@@ -222,4 +222,44 @@ function estimateRunThickness(mask,width,height) {
   // Ignore 1px runs as they are often noise; this is only a rough estimate.
   for(let i=2;i<=12;i++)if(hist[i]>bestCount){best=i;bestCount=hist[i];}
   return bestCount>8?best:null;
+}
+
+function detectSegments() {
+  const mask=cleanedImage||appState.processedImage;
+  if(!mask)return;
+  const el=elements(),{width,height,data}=mask;
+  const minLen=Number(appState.image.minSegment||24);
+  const ctx=el.vectorCanvas.getContext('2d');
+  const out=ctx.createImageData(width,height);
+  // White background, black original mask as a subtle context layer.
+  for(let i=0;i<width*height;i++){const p=i*4;const v=data[p]===0?35:255;out.data[p]=out.data[p+1]=out.data[p+2]=v;out.data[p+3]=255;}
+  let horizontal=0,vertical=0,segments=0,totalLength=0;
+  // Scan horizontal black runs. These are candidates, not semantic wall vectors.
+  for(let y=0;y<height;y++){
+    let start=-1;
+    for(let x=0;x<=width;x++){
+      const black=x<width&&data[(y*width+x)*4]===0;
+      if(black&&start<0)start=x;
+      if(!black&&start>=0){
+        const len=x-start;
+        if(len>=minLen){horizontal++;segments++;totalLength+=len;for(let xx=start;xx<x;xx++){const p=(y*width+xx)*4;out.data[p]=255;out.data[p+1]=65;out.data[p+2]=65;}}
+        start=-1;
+      }
+    }
+  }
+  // Scan vertical runs and paint blue; crossing candidates can overwrite red.
+  for(let x=0;x<width;x++){
+    let start=-1;
+    for(let y=0;y<=height;y++){
+      const black=y<height&&data[(y*width+x)*4]===0;
+      if(black&&start<0)start=y;
+      if(!black&&start>=0){
+        const len=y-start;
+        if(len>=minLen){vertical++;segments++;totalLength+=len;for(let yy=start;yy<y;yy++){const p=(yy*width+x)*4;out.data[p]=65;out.data[p+1]=135;out.data[p+2]=255;}}
+        start=-1;
+      }
+    }
+  }
+  ctx.putImageData(out,0,0);
+  el.vectorStats.textContent='Candidates: '+segments.toLocaleString()+' · horizontal: '+horizontal.toLocaleString()+' · vertical: '+vertical.toLocaleString()+' · combined run length: '+totalLength.toLocaleString()+' px. Overlapping runs and decorative lines may be counted; not yet merged into wall geometry.';
 }
