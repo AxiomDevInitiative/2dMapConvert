@@ -35,7 +35,9 @@ export function initImageProcessing() {
     renderProcessed();
   });
   el.resetButton.addEventListener('click', resetControls);
-  el.analyzeButton.addEventListener('click', analyzeRegions);\n  el.vectorizeButton.addEventListener('click', detectSegments);\n  el.segmentLengthSlider.addEventListener('input', () => { appState.image.minSegment = Number(el.segmentLengthSlider.value); el.segmentLengthValue.textContent=el.segmentLengthSlider.value+' px'; if(cleanedImage)detectSegments(); });
+  el.analyzeButton.addEventListener('click', analyzeRegions);
+  el.vectorizeButton.addEventListener('click', detectSegments);
+  el.segmentLengthSlider.addEventListener('input', () => { appState.image.minSegment = Number(el.segmentLengthSlider.value); el.segmentLengthValue.textContent=el.segmentLengthSlider.value+' px'; if(cleanedImage)detectSegments(); });
   ['dragenter','dragover'].forEach(eventName => el.dropZone.addEventListener(eventName, event => {
     event.preventDefault();
     el.dropZone.classList.add('dragging');
