@@ -6,7 +6,7 @@ let originalPixels = null;
 let imageUrl = null;
 
 function elements() {
-  return Object.fromEntries(['imageInput','dropZone','editor','originalCanvas','processedCanvas','thresholdSlider','thresholdValue','invertToggle','grayscaleToggle','resetButton','imageMeta','imageStats'].map(id => [id, document.getElementById(id)]));
+  return Object.fromEntries(['imageInput','dropZone','editor','originalCanvas','processedCanvas','thresholdSlider','thresholdValue','invertToggle','grayscaleToggle','resetButton','imageMeta','imageStats','analyzeButton','analysisCard','analysisCanvas','analysisStats'].map(id => [id, document.getElementById(id)]));
 }
 
 export function initImageProcessing() {
@@ -29,6 +29,7 @@ export function initImageProcessing() {
     renderProcessed();
   });
   el.resetButton.addEventListener('click', resetControls);
+  el.analyzeButton.addEventListener('click', analyzeRegions);
   ['dragenter','dragover'].forEach(eventName => el.dropZone.addEventListener(eventName, event => {
     event.preventDefault();
     el.dropZone.classList.add('dragging');
@@ -57,7 +58,10 @@ async function processFile(file) {
     originalPixels = el.originalCanvas.getContext('2d', { willReadFrequently: true }).getImageData(0,0,size.width,size.height);
     el.processedCanvas.width = size.width;
     el.processedCanvas.height = size.height;
+    el.analysisCanvas.width = size.width;
+    el.analysisCanvas.height = size.height;
     el.editor.classList.remove('hidden');
+    el.analysisCard.classList.add('hidden');
     el.imageMeta.textContent = file.name + ' · ' + size.width.toLocaleString() + ' × ' + size.height.toLocaleString();
     renderProcessed();
     el.editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -88,6 +92,53 @@ function renderProcessed() {
   const percent=black/total*100;
   el.imageStats.textContent='Black: '+percent.toFixed(1)+'% · White: '+(100-percent).toFixed(1)+'% · '+width.toLocaleString()+' × '+height.toLocaleString()+' px';
   appState.processedImage=output;
+  el.analysisCard.classList.add('hidden');
+}
+
+function analyzeRegions() {
+  if (!appState.processedImage) return;
+  const el=elements();
+  const {width,height,data}=appState.processedImage;
+  const total=width*height;
+  const visited=new Uint8Array(total);
+  const queue=new Int32Array(total);
+  const ctx=el.analysisCanvas.getContext('2d');
+  const out=ctx.createImageData(width,height);
+  // Preserve black pixels as walls; label connected white regions using 4-neighbor connectivity.
+  for(let i=0;i<total;i++){
+    const p=i*4;
+    if(data[p]===0){out.data[p]=out.data[p+1]=out.data[p+2]=24;out.data[p+3]=255;}
+  }
+  const palette=[[69,160,255],[255,178,71],[87,211,151],[196,119,255],[255,110,132],[80,210,220],[236,220,91],[149,174,255],[255,139,82],[119,225,130]];
+  const minArea=Math.max(8,Math.floor(total*0.00003));
+  let componentCount=0, kept=0, largest=0;
+  for(let seed=0;seed<total;seed++){
+    const pixel=seed*4;
+    if(visited[seed]||data[pixel]===0)continue;
+    componentCount++;
+    let head=0,tail=0;
+    queue[tail++]=seed;visited[seed]=1;
+    while(head<tail){
+      const current=queue[head++];
+      const x=current%width,y=(current/width)|0;
+      if(x>0){const n=current-1;if(!visited[n]&&data[n*4]!==0){visited[n]=1;queue[tail++]=n;}}
+      if(x+1<width){const n=current+1;if(!visited[n]&&data[n*4]!==0){visited[n]=1;queue[tail++]=n;}}
+      if(y>0){const n=current-width;if(!visited[n]&&data[n*4]!==0){visited[n]=1;queue[tail++]=n;}}
+      if(y+1<height){const n=current+width;if(!visited[n]&&data[n*4]!==0){visited[n]=1;queue[tail++]=n;}}
+    }
+    if(tail>largest)largest=tail;
+    if(tail<minArea)continue;
+    kept++;
+    const color=palette[(kept-1)%palette.length];
+    for(let q=0;q<tail;q++){
+      const p=queue[q]*4;
+      out.data[p]=color[0];out.data[p+1]=color[1];out.data[p+2]=color[2];out.data[p+3]=255;
+    }
+  }
+  ctx.putImageData(out,0,0);
+  el.analysisCard.classList.remove('hidden');
+  el.analysisStats.textContent='Detected '+componentCount.toLocaleString()+' white regions · '+kept.toLocaleString()+' shown (tiny regions filtered) · Largest area: '+largest.toLocaleString()+' pixels. 4-direction connectivity.';
+  el.analysisCard.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 
 function resetControls() {
