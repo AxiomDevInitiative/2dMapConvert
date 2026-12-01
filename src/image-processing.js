@@ -7,7 +7,7 @@ let imageUrl = null;
 let cleanedImage = null;
 
 function elements() {
-  return Object.fromEntries(['imageInput','dropZone','editor','originalCanvas','processedCanvas','cleanupCanvas','thresholdSlider','thresholdValue','cleanupSlider','cleanupValue','invertToggle','grayscaleToggle','resetButton','imageMeta','imageStats','analyzeButton','analysisCard','analysisCanvas','analysisStats','cleanupStats','vectorizeButton','segmentLengthSlider','segmentLengthValue','mergeToleranceSlider','mergeToleranceValue','vectorCanvas','vectorStats'].map(id => [id, document.getElementById(id)]));
+  return Object.fromEntries(['imageInput','dropZone','editor','originalCanvas','processedCanvas','cleanupCanvas','thresholdSlider','thresholdValue','cleanupSlider','cleanupValue','invertToggle','grayscaleToggle','resetButton','imageMeta','imageStats','analyzeButton','analysisCard','analysisCanvas','analysisStats','cleanupStats','vectorizeButton','segmentLengthSlider','segmentLengthValue','mergeToleranceSlider','mergeToleranceValue','vectorCanvas','vectorStats','junctionStats'].map(id => [id, document.getElementById(id)]));
 }
 
 export function initImageProcessing() {
@@ -257,5 +257,17 @@ function detectSegments() {
   function paintH(r){const y=Math.round(r.pos);for(let x=Math.max(0,r.a);x<=Math.min(width-1,r.b);x++){const p=(y*width+x)*4;out.data[p]=255;out.data[p+1]=65;out.data[p+2]=65;}}
   function paintV(r){const x=Math.round(r.pos);for(let y=Math.max(0,r.a);y<=Math.min(height-1,r.b);y++){const p=(y*width+x)*4;out.data[p]=65;out.data[p+1]=135;out.data[p+2]=255;}}
   hm.forEach(paintH);vm.forEach(paintV);ctx.putImageData(out,0,0);
+  // Mark approximate junctions where merged horizontal and vertical candidates cross.
+  let junctions=0;
+  ctx.save();ctx.fillStyle='#ffe45e';
+  const radius=Math.max(2,Math.round(Math.min(width,height)/220));
+  for(const h of hm)for(const v of vm){
+    if(v.pos>=h.a&&v.pos<=h.b&&h.pos>=v.a&&h.pos<=v.b){
+      ctx.beginPath();ctx.arc(v.pos,h.pos,radius,0,Math.PI*2);ctx.fill();junctions++;
+    }
+  }
+  ctx.restore();
   el.vectorStats.textContent='Raw runs: '+hRuns.length.toLocaleString()+' H / '+vRuns.length.toLocaleString()+' V · merged candidates: '+hm.length.toLocaleString()+' H / '+vm.length.toLocaleString()+' V · merge tolerance: '+tolerance+' px. Nearby parallel scanlines with overlapping spans are grouped; these are still candidates, not final walls.';
+  el.junctionStats.textContent='Junction candidates: '+junctions.toLocaleString()+' · yellow dots mark crossings between merged horizontal/vertical lines. Endpoints: '+(hm.length*2+vm.length*2).toLocaleString()+' theoretical candidate endpoints. Patterned/decorative regions may create false junctions.';
+
 }
