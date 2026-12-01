@@ -258,7 +258,7 @@ function detectSegments() {
   const hm=hmAll.filter(r=>r.count>=minSupport),vm=vmAll.filter(r=>r.count>=minSupport);
   function paintH(r){const y=Math.round(r.pos);for(let x=Math.max(0,r.a);x<=Math.min(width-1,r.b);x++){const p=(y*width+x)*4;out.data[p]=255;out.data[p+1]=65;out.data[p+2]=65;}}
   function paintV(r){const x=Math.round(r.pos);for(let y=Math.max(0,r.a);y<=Math.min(height-1,r.b);y++){const p=(y*width+x)*4;out.data[p]=65;out.data[p+1]=135;out.data[p+2]=255;}}
-  hm.forEach(paintH);vm.forEach(paintV);ctx.putImageData(out,0,0);
+  hm.forEach(paintH);vm.forEach(paintV);ctx.putImageData(out,0,0);\n  const confidence={high:0,medium:0,low:0};for(const r of [...hm,...vm]){if(r.count>=4)confidence.high++;else if(r.count>=2)confidence.medium++;else confidence.low++;}
   // Mark candidate endpoints and intersections for topology inspection.
   let junctions=0;
   const radius=Math.max(2,Math.round(Math.min(width,height)/220));
@@ -275,7 +275,7 @@ function detectSegments() {
   for(const h of hm){for(const x of [h.a,h.b]){ctx.beginPath();ctx.arc(x,h.pos,radius+1,0,Math.PI*2);ctx.fill();endpoints++;}}
   for(const v of vm){for(const y of [v.a,v.b]){ctx.beginPath();ctx.arc(v.pos,y,radius+1,0,Math.PI*2);ctx.fill();endpoints++;}}
   ctx.restore();
-  el.vectorStats.textContent='Raw runs: '+hRuns.length.toLocaleString()+' H / '+vRuns.length.toLocaleString()+' V · merged candidates: '+hmAll.length.toLocaleString()+' H / '+vmAll.length.toLocaleString()+' V · displayed: '+hm.length.toLocaleString()+' H / '+vm.length.toLocaleString()+' V · merge tolerance: '+tolerance+' px · support ≥ '+minSupport+' scans (filtered '+(hmAll.length-hm.length)+' H / '+(vmAll.length-vm.length)+' V). Nearby parallel scanlines with overlapping spans are grouped; these are still candidates, not final walls.';
+  el.vectorStats.textContent='Confidence: '+confidence.high.toLocaleString()+' high (green) · '+confidence.medium.toLocaleString()+' medium (yellow) · '+confidence.low.toLocaleString()+' low (red). Confidence is scanline repeatability, not proof of a wall. Raw runs: '+hRuns.length.toLocaleString()+' H / '+vRuns.length.toLocaleString()+' V · merged candidates: '+hmAll.length.toLocaleString()+' H / '+vmAll.length.toLocaleString()+' V · displayed: '+hm.length.toLocaleString()+' H / '+vm.length.toLocaleString()+' V · merge tolerance: '+tolerance+' px · support ≥ '+minSupport+' scans (filtered '+(hmAll.length-hm.length)+' H / '+(vmAll.length-vm.length)+' V). Nearby parallel scanlines with overlapping spans are grouped; these are still candidates, not final walls.';
   el.junctionStats.textContent='Topology markers: '+junctions.toLocaleString()+' junction candidates (yellow) · '+endpoints.toLocaleString()+' candidate endpoints (cyan). Crossings/endpoints are geometric guesses; support filtering removes weak single-scan candidates but patterns may remain.';
 
 }
