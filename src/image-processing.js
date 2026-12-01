@@ -4,9 +4,10 @@ import { loadImageFromFile, fitCanvasToImage } from './utils/image.js';
 const MAX_PIXELS = 3_240_000;
 let originalPixels = null;
 let imageUrl = null;
+let cleanedImage = null;
 
 function elements() {
-  return Object.fromEntries(['imageInput','dropZone','editor','originalCanvas','processedCanvas','thresholdSlider','thresholdValue','invertToggle','grayscaleToggle','resetButton','imageMeta','imageStats','analyzeButton','analysisCard','analysisCanvas','analysisStats'].map(id => [id, document.getElementById(id)]));
+  return Object.fromEntries(['imageInput','dropZone','editor','originalCanvas','processedCanvas','cleanupCanvas','thresholdSlider','thresholdValue','cleanupSlider','cleanupValue','invertToggle','grayscaleToggle','resetButton','imageMeta','imageStats','analyzeButton','analysisCard','analysisCanvas','analysisStats','cleanupStats'].map(id => [id, document.getElementById(id)]));
 }
 
 export function initImageProcessing() {
@@ -19,6 +20,11 @@ export function initImageProcessing() {
     appState.image.threshold = Number(el.thresholdSlider.value);
     el.thresholdValue.textContent = el.thresholdSlider.value;
     renderProcessed();
+  });
+  el.cleanupSlider.addEventListener('input', () => {
+    appState.image.cleanupMin = Number(el.cleanupSlider.value);
+    el.cleanupValue.textContent = el.cleanupSlider.value + ' px';
+    renderCleanup();
   });
   el.invertToggle.addEventListener('change', () => {
     appState.image.invert = el.invertToggle.checked;
@@ -56,10 +62,9 @@ async function processFile(file) {
     appState.image.width = size.width;
     appState.image.height = size.height;
     originalPixels = el.originalCanvas.getContext('2d', { willReadFrequently: true }).getImageData(0,0,size.width,size.height);
-    el.processedCanvas.width = size.width;
-    el.processedCanvas.height = size.height;
-    el.analysisCanvas.width = size.width;
-    el.analysisCanvas.height = size.height;
+    for (const canvas of [el.processedCanvas,el.cleanupCanvas,el.analysisCanvas]) {
+      canvas.width=size.width; canvas.height=size.height;
+    }
     el.editor.classList.remove('hidden');
     el.analysisCard.classList.add('hidden');
     el.imageMeta.textContent = file.name + ' · ' + size.width.toLocaleString() + ' × ' + size.height.toLocaleString();
@@ -93,34 +98,71 @@ function renderProcessed() {
   el.imageStats.textContent='Black: '+percent.toFixed(1)+'% · White: '+(100-percent).toFixed(1)+'% · '+width.toLocaleString()+' × '+height.toLocaleString()+' px';
   appState.processedImage=output;
   el.analysisCard.classList.add('hidden');
+  renderCleanup();
 }
 
-function analyzeRegions() {
+function renderCleanup() {
   if (!appState.processedImage) return;
   const el=elements();
   const {width,height,data}=appState.processedImage;
+  const total=width*height;
+  const minSize=appState.image.cleanupMin||0;
+  const visited=new Uint8Array(total);
+  const queue=new Int32Array(total);
+  const out=el.cleanupCanvas.getContext('2d').createImageData(width,height);
+  // Initialize to white; copy black components that meet the requested minimum size.
+  for(let i=0;i<total;i++){
+    const p=i*4; out.data[p]=out.data[p+1]=out.data[p+2]=255; out.data[p+3]=255;
+  }
+  let components=0,removed=0,kept=0;
+  for(let seed=0;seed<total;seed++){
+    if(visited[seed]||data[seed*4]!==0)continue;
+    components++;
+    let head=0,tail=0;queue[tail++]=seed;visited[seed]=1;
+    while(head<tail){
+      const cur=queue[head++],x=cur%width,y=(cur/width)|0;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+        if(!dx&&!dy)continue;
+        const nx=x+dx,ny=y+dy;
+        if(nx<0||ny<0||nx>=width||ny>=height)continue;
+        const n=ny*width+nx;
+        if(!visited[n]&&data[n*4]===0){visited[n]=1;queue[tail++]=n;}
+      }
+    }
+    if(tail<minSize){removed+=tail;continue;}
+    kept++;
+    for(let q=0;q<tail;q++){const p=queue[q]*4;out.data[p]=out.data[p+1]=out.data[p+2]=0;}
+  }
+  el.cleanupCanvas.getContext('2d').putImageData(out,0,0);
+  cleanedImage=out;
+  el.cleanupStats.textContent='Black components: '+components.toLocaleString()+' · retained: '+kept.toLocaleString()+' · removed pixels: '+removed.toLocaleString()+' · 8-neighbor connectivity. This is speckle filtering, not semantic wall detection.';
+}
+
+function analyzeRegions() {
+  const source=cleanedImage||appState.processedImage;
+  if (!source) return;
+  const el=elements();
+  const {width,height,data}=source;
   const total=width*height;
   const visited=new Uint8Array(total);
   const queue=new Int32Array(total);
   const ctx=el.analysisCanvas.getContext('2d');
   const out=ctx.createImageData(width,height);
-  // Preserve black pixels as walls; label connected white regions using 4-neighbor connectivity.
   for(let i=0;i<total;i++){
     const p=i*4;
     if(data[p]===0){out.data[p]=out.data[p+1]=out.data[p+2]=24;out.data[p+3]=255;}
+    else out.data[p+3]=255;
   }
   const palette=[[69,160,255],[255,178,71],[87,211,151],[196,119,255],[255,110,132],[80,210,220],[236,220,91],[149,174,255],[255,139,82],[119,225,130]];
   const minArea=Math.max(8,Math.floor(total*0.00003));
-  let componentCount=0, kept=0, largest=0;
+  let componentCount=0,kept=0,largest=0;
   for(let seed=0;seed<total;seed++){
     const pixel=seed*4;
     if(visited[seed]||data[pixel]===0)continue;
     componentCount++;
-    let head=0,tail=0;
-    queue[tail++]=seed;visited[seed]=1;
+    let head=0,tail=0;queue[tail++]=seed;visited[seed]=1;
     while(head<tail){
-      const current=queue[head++];
-      const x=current%width,y=(current/width)|0;
+      const current=queue[head++],x=current%width,y=(current/width)|0;
       if(x>0){const n=current-1;if(!visited[n]&&data[n*4]!==0){visited[n]=1;queue[tail++]=n;}}
       if(x+1<width){const n=current+1;if(!visited[n]&&data[n*4]!==0){visited[n]=1;queue[tail++]=n;}}
       if(y>0){const n=current-width;if(!visited[n]&&data[n*4]!==0){visited[n]=1;queue[tail++]=n;}}
@@ -130,24 +172,24 @@ function analyzeRegions() {
     if(tail<minArea)continue;
     kept++;
     const color=palette[(kept-1)%palette.length];
-    for(let q=0;q<tail;q++){
-      const p=queue[q]*4;
-      out.data[p]=color[0];out.data[p+1]=color[1];out.data[p+2]=color[2];out.data[p+3]=255;
-    }
+    for(let q=0;q<tail;q++){const p=queue[q]*4;out.data[p]=color[0];out.data[p+1]=color[1];out.data[p+2]=color[2];out.data[p+3]=255;}
   }
   ctx.putImageData(out,0,0);
   el.analysisCard.classList.remove('hidden');
-  el.analysisStats.textContent='Detected '+componentCount.toLocaleString()+' white regions · '+kept.toLocaleString()+' shown (tiny regions filtered) · Largest area: '+largest.toLocaleString()+' pixels. 4-direction connectivity.';
+  el.analysisStats.textContent='Detected '+componentCount.toLocaleString()+' white regions · '+kept.toLocaleString()+' shown · largest: '+largest.toLocaleString()+' pixels. 4-direction connectivity, using cleaned mask.';
   el.analysisCard.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 
 function resetControls() {
   const el=elements();
   appState.image.threshold=128;
+  appState.image.cleanupMin=3;
   appState.image.invert=false;
   appState.image.grayscale=true;
   el.thresholdSlider.value='128';
   el.thresholdValue.textContent='128';
+  el.cleanupSlider.value='3';
+  el.cleanupValue.textContent='3 px';
   el.invertToggle.checked=false;
   el.grayscaleToggle.checked=true;
   renderProcessed();
