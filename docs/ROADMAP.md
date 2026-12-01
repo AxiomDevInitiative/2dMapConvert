@@ -37,6 +37,7 @@
 - [x] Rough sampled black-line thickness estimate
 - [x] Experimental horizontal/vertical straight-run candidate detection overlay
 - [x] Group nearby parallel scan runs into merged segment candidates
+- [x] Filter candidate lines by repeated scanline support
 - [ ] Detect wall centerlines / thickness
 - [ ] Vectorize wall segments
 - [ ] Editable 2D reconstruction
