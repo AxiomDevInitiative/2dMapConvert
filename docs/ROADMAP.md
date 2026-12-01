@@ -28,3 +28,12 @@
 ## Phase 4 — Export
 - [ ] GLB export
 - [ ] Export options and validation
+
+## Phase 2 — Wall-mask cleanup experiment
+- [x] Black connected-component speckle filtering with adjustable minimum size
+- [x] Cleaned black mask preview
+- [x] Region analysis now uses cleaned mask
+- [ ] Detect wall centerlines / thickness
+- [ ] Vectorize wall segments
+- [ ] Editable 2D reconstruction
+- [ ] Manual wall/floor correction
