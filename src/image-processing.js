@@ -137,7 +137,9 @@ function renderCleanup() {
   }
   el.cleanupCanvas.getContext('2d').putImageData(out,0,0);
   cleanedImage=out;
-  el.cleanupStats.textContent='Small components checked: '+components.toLocaleString()+' · retained (≥ '+minSize+' px): '+keptTiny.toLocaleString()+' · removed pixels: '+removed.toLocaleString()+' · 4-neighbor connectivity. Larger structures are preserved without full traversal.';
+  const thickness=estimateRunThickness(out,width,height);
+  el.cleanupStats.textContent='Small components checked: '+components.toLocaleString()+' · retained (≥ '+minSize+' px): '+keptTiny.toLocaleString()+' · removed pixels: '+removed.toLocaleString()+' · estimated line width: '+(thickness||'not enough data')+' px. Approximation from sampled horizontal/vertical black runs.';
+
 }
 
 function analyzeRegions() {
@@ -195,4 +197,29 @@ function resetControls() {
   el.invertToggle.checked=false;
   el.grayscaleToggle.checked=true;
   renderProcessed();
+}
+
+function estimateRunThickness(mask,width,height) {
+  const d=mask.data, hist=new Uint32Array(25);
+  // Sample every 4th row/column to keep mobile work bounded.
+  for(let y=0;y<height;y+=4){
+    let run=0;
+    for(let x=0;x<width;x++){
+      if(d[(y*width+x)*4]===0)run++;
+      else if(run>0){if(run<=24)hist[run]++;run=0;}
+    }
+    if(run>0&&run<=24)hist[run]++;
+  }
+  for(let x=0;x<width;x+=4){
+    let run=0;
+    for(let y=0;y<height;y++){
+      if(d[(y*width+x)*4]===0)run++;
+      else if(run>0){if(run<=24)hist[run]++;run=0;}
+    }
+    if(run>0&&run<=24)hist[run]++;
+  }
+  let best=0,bestCount=0;
+  // Ignore 1px runs as they are often noise; this is only a rough estimate.
+  for(let i=2;i<=12;i++)if(hist[i]>bestCount){best=i;bestCount=hist[i];}
+  return bestCount>8?best:null;
 }
