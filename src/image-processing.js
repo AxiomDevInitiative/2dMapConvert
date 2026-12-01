@@ -240,7 +240,8 @@ function detectSegments() {
   if(!mask)return;
   const el=elements(),{width,height,data}=mask;
   const minLen=Number(appState.image.minSegment||24), tolerance=Number(appState.image.mergeTolerance||3), minSupport=Number(appState.image.minSupport||2);
-  for(const canvas of [el.vectorCanvas,el.networkCanvas]){canvas.width=width;canvas.height=height;}\n  const ctx=el.vectorCanvas.getContext('2d'),out=ctx.createImageData(width,height);
+  for(const canvas of [el.vectorCanvas,el.networkCanvas]){canvas.width=width;canvas.height=height;}
+  const ctx=el.vectorCanvas.getContext('2d'),out=ctx.createImageData(width,height);
   for(let i=0;i<width*height;i++){const p=i*4,v=data[p]===0?35:255;out.data[p]=out.data[p+1]=out.data[p+2]=v;out.data[p+3]=255;}
   const hRuns=[],vRuns=[];
   for(let y=0;y<height;y++){let start=-1;for(let x=0;x<=width;x++){const black=x<width&&data[(y*width+x)*4]===0;if(black&&start<0)start=x;if(!black&&start>=0){if(x-start>=minLen)hRuns.push({pos:y,a:start,b:x-1});start=-1;}}}
