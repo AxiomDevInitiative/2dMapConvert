@@ -7,7 +7,7 @@ let imageUrl = null;
 let cleanedImage = null;
 
 function elements() {
-  return Object.fromEntries(['imageInput','dropZone','editor','originalCanvas','processedCanvas','cleanupCanvas','thresholdSlider','thresholdValue','cleanupSlider','cleanupValue','invertToggle','grayscaleToggle','resetButton','imageMeta','imageStats','analyzeButton','analysisCard','analysisCanvas','analysisStats','cleanupStats','vectorizeButton','segmentLengthSlider','segmentLengthValue','mergeToleranceSlider','mergeToleranceValue','vectorCanvas','vectorStats','junctionStats'].map(id => [id, document.getElementById(id)]));
+  return Object.fromEntries(['imageInput','dropZone','editor','originalCanvas','processedCanvas','cleanupCanvas','thresholdSlider','thresholdValue','cleanupSlider','cleanupValue','invertToggle','grayscaleToggle','resetButton','imageMeta','imageStats','analyzeButton','analysisCard','analysisCanvas','analysisStats','cleanupStats','vectorizeButton','segmentLengthSlider','segmentLengthValue','mergeToleranceSlider','mergeToleranceValue','supportSlider','supportValue','vectorCanvas','vectorStats','junctionStats'].map(id => [id, document.getElementById(id)]));
 }
 
 export function initImageProcessing() {
@@ -37,7 +37,7 @@ export function initImageProcessing() {
   el.resetButton.addEventListener('click', resetControls);
   el.analyzeButton.addEventListener('click', analyzeRegions);
   el.vectorizeButton.addEventListener('click', detectSegments);
-  el.mergeToleranceSlider.addEventListener('input', () => { appState.image.mergeTolerance=Number(el.mergeToleranceSlider.value); el.mergeToleranceValue.textContent=el.mergeToleranceSlider.value+' px'; if(cleanedImage)detectSegments(); });
+  el.mergeToleranceSlider.addEventListener('input', () => { appState.image.mergeTolerance=Number(el.mergeToleranceSlider.value); el.mergeToleranceValue.textContent=el.mergeToleranceSlider.value+' px'; if(cleanedImage)detectSegments(); });\n  el.supportSlider.addEventListener('input', () => { appState.image.minSupport=Number(el.supportSlider.value); el.supportValue.textContent=el.supportSlider.value+' scans'; if(cleanedImage)detectSegments(); });
   el.segmentLengthSlider.addEventListener('input', () => { appState.image.minSegment = Number(el.segmentLengthSlider.value); el.segmentLengthValue.textContent=el.segmentLengthSlider.value+' px'; if(cleanedImage)detectSegments(); });
   ['dragenter','dragover'].forEach(eventName => el.dropZone.addEventListener(eventName, event => {
     event.preventDefault();
@@ -231,7 +231,7 @@ function detectSegments() {
   const mask=cleanedImage||appState.processedImage;
   if(!mask)return;
   const el=elements(),{width,height,data}=mask;
-  const minLen=Number(appState.image.minSegment||24), tolerance=Number(appState.image.mergeTolerance||3);
+  const minLen=Number(appState.image.minSegment||24), tolerance=Number(appState.image.mergeTolerance||3), minSupport=Number(appState.image.minSupport||2);
   const ctx=el.vectorCanvas.getContext('2d'),out=ctx.createImageData(width,height);
   for(let i=0;i<width*height;i++){const p=i*4,v=data[p]===0?35:255;out.data[p]=out.data[p+1]=out.data[p+2]=v;out.data[p+3]=255;}
   const hRuns=[],vRuns=[];
@@ -253,7 +253,7 @@ function detectSegments() {
     }
     return merged;
   }
-  const hm=mergeRuns(hRuns),vm=mergeRuns(vRuns);
+  const hmAll=mergeRuns(hRuns),vmAll=mergeRuns(vRuns);\n  const hm=hmAll.filter(r=>r.count>=minSupport),vm=vmAll.filter(r=>r.count>=minSupport);
   function paintH(r){const y=Math.round(r.pos);for(let x=Math.max(0,r.a);x<=Math.min(width-1,r.b);x++){const p=(y*width+x)*4;out.data[p]=255;out.data[p+1]=65;out.data[p+2]=65;}}
   function paintV(r){const x=Math.round(r.pos);for(let y=Math.max(0,r.a);y<=Math.min(height-1,r.b);y++){const p=(y*width+x)*4;out.data[p]=65;out.data[p+1]=135;out.data[p+2]=255;}}
   hm.forEach(paintH);vm.forEach(paintV);ctx.putImageData(out,0,0);
@@ -273,7 +273,7 @@ function detectSegments() {
   for(const h of hm){for(const x of [h.a,h.b]){ctx.beginPath();ctx.arc(x,h.pos,radius+1,0,Math.PI*2);ctx.fill();endpoints++;}}
   for(const v of vm){for(const y of [v.a,v.b]){ctx.beginPath();ctx.arc(v.pos,y,radius+1,0,Math.PI*2);ctx.fill();endpoints++;}}
   ctx.restore();
-  el.vectorStats.textContent='Raw runs: '+hRuns.length.toLocaleString()+' H / '+vRuns.length.toLocaleString()+' V · merged candidates: '+hm.length.toLocaleString()+' H / '+vm.length.toLocaleString()+' V · merge tolerance: '+tolerance+' px. Nearby parallel scanlines with overlapping spans are grouped; these are still candidates, not final walls.';
-  el.junctionStats.textContent='Topology markers: '+junctions.toLocaleString()+' junction candidates (yellow) · '+endpoints.toLocaleString()+' candidate endpoints (cyan). Crossings/endpoints are geometric guesses; texture patterns may generate false points.';
+  el.vectorStats.textContent='Raw runs: '+hRuns.length.toLocaleString()+' H / '+vRuns.length.toLocaleString()+' V · merged candidates: '+hmAll.length.toLocaleString()+' H / '+vmAll.length.toLocaleString()+' V · displayed: '+hm.length.toLocaleString()+' H / '+vm.length.toLocaleString()+' V · merge tolerance: '+tolerance+' px. Nearby parallel scanlines with overlapping spans are grouped; these are still candidates, not final walls.';
+  el.junctionStats.textContent='Topology markers: '+junctions.toLocaleString()+' junction candidates (yellow) · '+endpoints.toLocaleString()+' candidate endpoints (cyan). Crossings/endpoints are geometric guesses; support filtering removes weak single-scan candidates but patterns may remain.';
 
 }
