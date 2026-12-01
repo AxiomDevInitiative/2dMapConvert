@@ -5,8 +5,8 @@
 - [x] Minimal responsive shell
 
 ## Phase 1 — Floorplan input and reconstruction
-- [ ] Upload image
-- [ ] Image preprocessing controls
+- [x] Upload image
+- [x] Image preprocessing controls
 - [ ] Wall/floor classification
 - [ ] 2D reconstruction preview
 - [ ] Manual correction tools
