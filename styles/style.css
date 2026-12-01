@@ -2,3 +2,5 @@
 .cleanup-panel{margin-top:16px;padding:14px;border:1px solid #283b54;background:#0c1524;border-radius:12px}.cleanup-panel>.analysis-toolbar{margin:0 0 12px;padding:0;border:0;background:transparent}.cleanup-panel .control-row{padding:4px 2px 12px}.cleanup-panel .preview-card{margin-top:4px}.cleanup-panel .canvas-wrap{min-height:140px}
 
 .vector-panel{margin-top:16px;padding:14px;border:1px solid #283b54;background:#0c1524;border-radius:12px}.vector-panel>.analysis-toolbar{margin:0 0 12px;padding:0;border:0;background:transparent}.vector-panel .control-row{padding:4px 2px 12px}.vector-panel .preview-card{margin-top:4px}.vector-panel .canvas-wrap{min-height:140px}
+
+.junction-marker{stroke:#ffe45e;fill:#ffe45e;opacity:.95}.vector-panel .image-stats{overflow-wrap:anywhere}
