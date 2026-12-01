@@ -1,29 +1,10 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#101827" />
-  <meta name="description" content="Convert 2D floorplans into lightweight 3D maps." />
-  <title>2dMapConvert</title>
-  <link rel="stylesheet" href="styles/style.css" />
-</head>
-<body>
-  <div id="app">
-    <header class="app-header">
-      <div class="brand"><span class="brand-mark">2D</span><span>MapConvert</span></div>
-      <span class="status-badge">Prototype scaffold</span>
-    </header>
-    <main class="app-main">
-      <section class="welcome-panel">
-        <p class="eyebrow">FLOORPLAN TO 3D</p>
-        <h1>Turn a 2D map into a 3D space.</h1>
-        <p class="intro">The conversion pipeline is being prepared. Image import, reconstruction, and 3D preview will be added in upcoming stages.</p>
-        <div class="placeholder-card"><div class="placeholder-icon">▧</div><strong>Workspace coming soon</strong><span>Upload and inspect a floorplan here.</span></div>
-      </section>
-    </main>
-    <footer>2dMapConvert · Early development</footer>
-  </div>
-  <script type="module" src="src/app.js"></script>
-</body>
-</html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#101827"><meta name="description" content="Convert 2D floorplans into lightweight 3D maps."><title>2dMapConvert</title><link rel="stylesheet" href="styles/style.css"></head>
+<body><div id="app">
+<header class="app-header"><div class="brand"><span class="brand-mark">2D</span><span>MapConvert</span></div><span class="status-badge">Phase 1 · Image lab</span></header>
+<main class="app-main"><section class="welcome-panel"><p class="eyebrow">FLOORPLAN TO 3D · PHASE 1</p><h1>Prepare your floorplan.</h1><p class="intro">Upload a map, clean its contrast, and inspect the black/white result before reconstruction. Everything runs locally in your browser.</p></section>
+<section class="workspace" aria-label="Floorplan image workspace"><div class="upload-card" id="dropZone"><div class="upload-icon">↥</div><h2>Import a floorplan image</h2><p>PNG, JPG, WEBP · Try a clear black-and-white map</p><label class="primary-button" for="imageInput">Choose image</label><input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp" hidden><span class="drop-hint">or drop an image here</span></div>
+<div class="editor hidden" id="editor"><div class="editor-heading"><div><h2>Image processing</h2><p id="imageMeta">Image loaded</p></div><button class="secondary-button" id="resetButton" type="button">Reset</button></div>
+<div class="controls"><label class="control-row"><span>Threshold <b id="thresholdValue">128</b></span><input id="thresholdSlider" type="range" min="0" max="255" value="128"></label><label class="toggle-row"><input id="invertToggle" type="checkbox"> Invert black / white</label><label class="toggle-row"><input id="grayscaleToggle" type="checkbox" checked> Grayscale before threshold</label></div>
+<div class="preview-grid"><article class="preview-card"><div class="preview-label">Original</div><div class="canvas-wrap"><canvas id="originalCanvas"></canvas></div></article><article class="preview-card"><div class="preview-label">Processed · binary</div><div class="canvas-wrap checker"><canvas id="processedCanvas"></canvas></div></article></div>
+<div class="image-stats" id="imageStats"></div><div class="next-step-note"><span class="note-dot"></span><div><strong>Next: reconstruct the map</strong><p>When the binary image looks clean, the next module will detect wall regions and build editable 2D geometry.</p></div></div></div></section></main><footer>2dMapConvert · Image processing prototype</footer></div><script type="module" src="src/app.js"></script></body></html>
