@@ -3,5 +3,5 @@ export const appState = {
   processedImage: null,
   floorplan: null,
   generatedModel: null,
-  image: { width: 0, height: 0, threshold: 128, cleanupMin: 3, invert: false, grayscale: true },
+  image: { width: 0, height: 0, threshold: 128, cleanupMin: 3, minSegment: 24, mergeTolerance: 3, invert: false, grayscale: true },
 };
