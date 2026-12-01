@@ -7,7 +7,7 @@ let imageUrl = null;
 let cleanedImage = null;
 
 function elements() {
-  return Object.fromEntries(['imageInput','chooseImageButton','dropZone','editor','originalCanvas','processedCanvas','cleanupCanvas','thresholdSlider','thresholdValue','cleanupSlider','cleanupValue','invertToggle','grayscaleToggle','resetButton','imageMeta','imageStats','analyzeButton','analysisCard','analysisCanvas','analysisStats','cleanupStats','vectorizeButton','segmentLengthSlider','segmentLengthValue','mergeToleranceSlider','mergeToleranceValue','supportSlider','supportValue','vectorCanvas','vectorStats','junctionStats'].map(id => [id, document.getElementById(id)]));
+  return Object.fromEntries(['imageInput','chooseImageButton','uploadStatus','dropZone','editor','originalCanvas','processedCanvas','cleanupCanvas','thresholdSlider','thresholdValue','cleanupSlider','cleanupValue','invertToggle','grayscaleToggle','resetButton','imageMeta','imageStats','analyzeButton','analysisCard','analysisCanvas','analysisStats','cleanupStats','vectorizeButton','segmentLengthSlider','segmentLengthValue','mergeToleranceSlider','mergeToleranceValue','supportSlider','supportValue','vectorCanvas','vectorStats','junctionStats'].map(id => [id, document.getElementById(id)]));
 }
 
 export function initImageProcessing() {
