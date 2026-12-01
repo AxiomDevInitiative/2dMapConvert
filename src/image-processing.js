@@ -106,36 +106,38 @@ function renderCleanup() {
   const el=elements();
   const {width,height,data}=appState.processedImage;
   const total=width*height;
-  const minSize=appState.image.cleanupMin||0;
+  const minSize=Number.isFinite(appState.image.cleanupMin)?appState.image.cleanupMin:3;
   const visited=new Uint8Array(total);
-  const queue=new Int32Array(total);
+  const queue=new Int32Array(Math.min(total, Math.max(64,minSize+2)));
   const out=el.cleanupCanvas.getContext('2d').createImageData(width,height);
-  // Initialize to white; copy black components that meet the requested minimum size.
+  // Copy source mask first. Only tiny components are visited and removed.
   for(let i=0;i<total;i++){
-    const p=i*4; out.data[p]=out.data[p+1]=out.data[p+2]=255; out.data[p+3]=255;
+    const p=i*4, black=data[p]===0?0:255;
+    out.data[p]=out.data[p+1]=out.data[p+2]=black;out.data[p+3]=255;
   }
-  let components=0,removed=0,kept=0;
-  for(let seed=0;seed<total;seed++){
-    if(visited[seed]||data[seed*4]!==0)continue;
-    components++;
-    let head=0,tail=0;queue[tail++]=seed;visited[seed]=1;
-    while(head<tail){
-      const cur=queue[head++],x=cur%width,y=(cur/width)|0;
-      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
-        if(!dx&&!dy)continue;
-        const nx=x+dx,ny=y+dy;
-        if(nx<0||ny<0||nx>=width||ny>=height)continue;
-        const n=ny*width+nx;
-        if(!visited[n]&&data[n*4]===0){visited[n]=1;queue[tail++]=n;}
+  let components=0,removed=0,keptTiny=0;
+  if(minSize>0){
+    for(let seed=0;seed<total;seed++){
+      if(visited[seed]||data[seed*4]!==0)continue;
+      components++;
+      let head=0,tail=0;queue[tail++]=seed;visited[seed]=1;
+      // Stop exploring as soon as component is proven large enough.
+      while(head<tail && tail<minSize){
+        const cur=queue[head++],x=cur%width,y=(cur/width)|0;
+        if(x>0){const n=cur-1;if(!visited[n]&&data[n*4]===0){visited[n]=1;queue[tail++]=n;}}
+        if(x+1<width){const n=cur+1;if(!visited[n]&&data[n*4]===0){visited[n]=1;queue[tail++]=n;}}
+        if(y>0){const n=cur-width;if(!visited[n]&&data[n*4]===0){visited[n]=1;queue[tail++]=n;}}
+        if(y+1<height){const n=cur+width;if(!visited[n]&&data[n*4]===0){visited[n]=1;queue[tail++]=n;}}
       }
+      if(tail<minSize){
+        removed+=tail;
+        for(let q=0;q<tail;q++){const p=queue[q]*4;out.data[p]=out.data[p+1]=out.data[p+2]=255;}
+      } else keptTiny++;
     }
-    if(tail<minSize){removed+=tail;continue;}
-    kept++;
-    for(let q=0;q<tail;q++){const p=queue[q]*4;out.data[p]=out.data[p+1]=out.data[p+2]=0;}
   }
   el.cleanupCanvas.getContext('2d').putImageData(out,0,0);
   cleanedImage=out;
-  el.cleanupStats.textContent='Black components: '+components.toLocaleString()+' · retained: '+kept.toLocaleString()+' · removed pixels: '+removed.toLocaleString()+' · 8-neighbor connectivity. This is speckle filtering, not semantic wall detection.';
+  el.cleanupStats.textContent='Small components checked: '+components.toLocaleString()+' · retained (≥ '+minSize+' px): '+keptTiny.toLocaleString()+' · removed pixels: '+removed.toLocaleString()+' · 4-neighbor connectivity. Larger structures are preserved without full traversal.';
 }
 
 function analyzeRegions() {
