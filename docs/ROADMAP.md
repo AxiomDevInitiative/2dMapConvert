@@ -35,6 +35,7 @@
 - [x] Region analysis now uses cleaned mask
 - [x] Mobile-optimized bounded cleanup flood-fill
 - [x] Rough sampled black-line thickness estimate
+- [x] Experimental horizontal/vertical straight-run candidate detection overlay
 - [ ] Detect wall centerlines / thickness
 - [ ] Vectorize wall segments
 - [ ] Editable 2D reconstruction
