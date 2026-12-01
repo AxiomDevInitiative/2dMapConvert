@@ -12,7 +12,8 @@ function elements() {
 
 export function initImageProcessing() {
   const el = elements();
-  el.chooseImageButton.addEventListener('click', () => el.imageInput.click());\n  el.imageInput.addEventListener('change', () => {
+  el.chooseImageButton.addEventListener('click', () => el.imageInput.click());
+  el.imageInput.addEventListener('change', () => {
     const file = el.imageInput.files?.[0];
     if (file) processFile(file);
   });
@@ -256,9 +257,10 @@ function detectSegments() {
   }
   const hmAll=mergeRuns(hRuns),vmAll=mergeRuns(vRuns);
   const hm=hmAll.filter(r=>r.count>=minSupport),vm=vmAll.filter(r=>r.count>=minSupport);
-  function paintH(r){const y=Math.round(r.pos);for(let x=Math.max(0,r.a);x<=Math.min(width-1,r.b);x++){const p=(y*width+x)*4;out.data[p]=255;out.data[p+1]=65;out.data[p+2]=65;}}
-  function paintV(r){const x=Math.round(r.pos);for(let y=Math.max(0,r.a);y<=Math.min(height-1,r.b);y++){const p=(y*width+x)*4;out.data[p]=65;out.data[p+1]=135;out.data[p+2]=255;}}
-  hm.forEach(paintH);vm.forEach(paintV);ctx.putImageData(out,0,0);\n  const confidence={high:0,medium:0,low:0};for(const r of [...hm,...vm]){if(r.count>=4)confidence.high++;else if(r.count>=2)confidence.medium++;else confidence.low++;}
+  function confidenceColor(r){return r.count>=4?[55,205,125]:r.count>=2?[255,195,65]:[245,90,90];}
+  function paintH(r){const y=Math.round(r.pos),col=confidenceColor(r);for(let x=Math.max(0,r.a);x<=Math.min(width-1,r.b);x++){const p=(y*width+x)*4;out.data[p]=col[0];out.data[p+1]=col[1];out.data[p+2]=col[2];}}
+  function paintV(r){const x=Math.round(r.pos),col=confidenceColor(r);for(let y=Math.max(0,r.a);y<=Math.min(height-1,r.b);y++){const p=(y*width+x)*4;out.data[p]=col[0];out.data[p+1]=col[1];out.data[p+2]=col[2];}}
+  hm.forEach(paintH);vm.forEach(paintV);ctx.putImageData(out,0,0);
   const confidence={high:0,medium:0,low:0};for(const r of [...hm,...vm]){if(r.count>=4)confidence.high++;else if(r.count>=2)confidence.medium++;else confidence.low++;}
   // Mark candidate endpoints and intersections for topology inspection.
   let junctions=0;
